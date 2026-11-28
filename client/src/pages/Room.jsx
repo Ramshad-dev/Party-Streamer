@@ -608,12 +608,14 @@ function Room({ roomInfo, onLeave, members = [], myId, onPlaybackSync, sendChat,
     setIsPlaying(next)
   }
 
-  const handleSeek = (e) => {
+  // PlayerControls reports a viewport x coordinate (pointer, touch or keyboard).
+  // Convert it here so surface access and host broadcasting stay in the page.
+  const handleSeek = (clientX) => {
     const surface = getSurface()
-    if (!surface || !progressRef.current) return
-    const rect = progressRef.current.getBoundingClientRect()
-    const clickPct = (e.clientX - rect.left) / rect.width
-    const newTime = Math.min(Math.max(clickPct * duration, 0), duration || Infinity)
+    const rect = progressRef.current?.getBoundingClientRect()
+    if (!surface || !rect || !rect.width) return
+    const ratio = Math.min(Math.max((clientX - rect.left) / rect.width, 0), 1)
+    const newTime = ratio * duration
     surface.seek(newTime)
     if (isHost && syncEnabled) broadcastPlayback?.('seek', newTime)
   }

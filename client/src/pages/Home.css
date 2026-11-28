@@ -5,16 +5,23 @@
 /* ── Layout ── */
 .home {
   position: relative;
+  min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   align-items: center;
+  /* "safe" keeps content reachable instead of clipped when the on-screen
+     keyboard or a short landscape viewport shrinks the visual viewport. */
+  align-items: safe center;
   justify-content: center;
-  overflow: hidden;
+  justify-content: safe center;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* ── Animated Background ── */
 .home__bg {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
@@ -72,7 +79,8 @@
   z-index: 1;
   width: 100%;
   max-width: 680px;
-  padding: 40px 24px;
+  margin: auto;
+  padding: 40px 24px calc(40px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -343,6 +351,7 @@
 
 .home__input {
   width: 100%;
+  min-height: 48px;
   padding: 14px 16px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -398,6 +407,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-height: min(180px, 30dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .home__public-room {
@@ -439,6 +452,7 @@
   justify-content: center;
   gap: 8px;
   width: 100%;
+  min-height: 48px;
   padding: 14px 24px;
   border: none;
   border-radius: var(--radius-md);
@@ -521,7 +535,7 @@
   }
 
   .home__content {
-    padding: 32px 16px;
+    padding: 32px 16px calc(28px + var(--safe-bottom));
     gap: 28px;
   }
 
@@ -532,5 +546,109 @@
   .home__input--code {
     font-size: 1.25rem;
     letter-spacing: 6px;
+  }
+}
+
+/* Short viewports — landscape phones and keyboard-open portrait forms.
+   Keep everything scrollable; just remove vertical padding/chrome. */
+@media (max-height: 560px) {
+  .home__content {
+    padding-top: 16px;
+    padding-bottom: calc(16px + var(--safe-bottom));
+    gap: 14px;
+  }
+
+  .home__logo {
+    gap: 6px;
+  }
+
+  .home__logo-text {
+    font-size: 15px;
+  }
+
+  .home__title {
+    font-size: clamp(1.75rem, 5vh, 2.4rem);
+    letter-spacing: -1px;
+    margin-bottom: 4px;
+  }
+
+  .home__subtitle {
+    max-width: 520px;
+    font-size: 0.82rem;
+    line-height: 1.35;
+  }
+
+  .home__choices {
+    gap: 10px;
+  }
+
+  .home__choice-card {
+    padding: 14px 16px;
+    gap: 6px;
+  }
+
+  .home__choice-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .home__choice-desc,
+  .home__footer {
+    display: none;
+  }
+
+  .home__choice-title {
+    font-size: 1rem;
+  }
+
+  .home__choice-arrow {
+    top: 16px;
+    right: 14px;
+  }
+
+  .home__form-card {
+    padding: 18px 20px;
+    gap: 14px;
+  }
+
+  .home__form-header {
+    gap: 4px;
+  }
+
+  .home__form-title {
+    font-size: 1.2rem;
+  }
+
+  .home__form-desc {
+    display: none;
+  }
+
+  .home__input {
+    min-height: 42px;
+    padding: 10px 12px;
+  }
+
+  .home__input--code {
+    font-size: 1.15rem;
+    letter-spacing: 6px;
+    padding: 10px;
+  }
+
+  .home__btn {
+    min-height: 42px;
+    padding: 10px 18px;
+  }
+
+  .home__checkbox-row {
+    font-size: 0.78rem;
+  }
+}
+
+/* Very short landscape: drop decorative copy and keep the action visible. */
+@media (max-height: 420px) {
+  .home__subtitle,
+  .home__logo-text,
+  .home__form-badge {
+    display: none;
   }
 }

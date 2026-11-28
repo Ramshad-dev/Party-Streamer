@@ -462,8 +462,12 @@ button.room__vis-toggle--locked:hover {
 .room__members-popup {
   position: absolute;
   top: 12px;
-  right: 12px;
-  width: 220px;
+  right: calc(12px + var(--safe-right));
+  width: min(220px, calc(100% - 24px));
+  max-height: min(320px, 60dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   background: var(--bg-glass);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -559,6 +563,15 @@ button.room__vis-toggle--locked:hover {
   cursor: pointer;
   margin: 0 0 8px;
   transition: height 0.15s;
+  /* Pointer scrubbing (including touch drag) must not scroll the page. */
+  touch-action: none;
+}
+
+/* Invisible hit area: the bar stays visually 4–6px but is tappable. */
+.room__progress::before {
+  content: '';
+  position: absolute;
+  inset: -12px 0;
 }
 
 .room__progress:hover {
@@ -911,7 +924,7 @@ button.room__vis-toggle--locked:hover {
   right: 0;
   bottom: 0;
   height: auto;
-  max-width: min(340px, 75vw);
+  max-width: min(320px, 42vw);
   z-index: 25;
   background: rgba(13, 13, 18, 0.85);
   backdrop-filter: blur(8px);
@@ -974,23 +987,112 @@ button.room__vis-toggle--locked:hover {
 }
 
 /* ── Responsive ── */
-@media (max-width: 768px) {
+
+/* Touch affordances: hover cannot reveal controls or shrink hit targets. */
+@media (hover: none) and (pointer: coarse) {
+  .room__back-btn,
+  .room__action-btn,
+  .room__ctrl-btn,
+  .room__chat-toggle,
+  .room__chat-send {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .room__mode-btn,
+  .room__url-load,
+  .room__members-kick {
+    min-height: 36px;
+  }
+
+  /* No hover on a phone — keep the volume slider reachable at all times. */
+  .room__volume-slider {
+    width: 64px;
+    opacity: 1;
+  }
+
+  /* 16px stops iOS from zooming the page when an input receives focus. */
+  .room__chat-input,
+  .room__url-input {
+    font-size: 16px;
+  }
+
+  .room__chat-messages {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Portrait phones/tablets: a viewport-height app shell. Chat is a capped
+   bottom section; collapsing it gives the video the full available height. */
+@media (max-width: 768px) and (orientation: portrait) {
+  .room {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  }
+
+  .room__topbar {
+    min-height: 48px;
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    row-gap: 4px;
+  }
+
+  .room__topbar-left {
+    flex: 1 1 auto;
+  }
+
   .room__main {
+    position: relative;
     flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .room__video-panel {
+    min-height: 0;
+  }
+
+  .room__controls {
+    padding: 0 10px calc(8px + var(--safe-bottom));
+  }
+
+  .room__controls-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .room__controls-right {
+    margin-left: auto;
+  }
+
+  .room__now-playing-label,
+  .room__mode-hint {
+    display: none;
+  }
+
+  .room__mode-bar {
+    padding: 6px 10px;
+    gap: 6px;
   }
 
   .room__chat {
     width: 100%;
-    height: 40%;
-    min-height: 240px;
+    height: auto;
+    flex: 0 0 min(42dvh, 320px);
+    min-height: 0;
+    max-height: min(42dvh, 320px);
     border-left: none;
     border-top: 1px solid var(--border);
   }
 
   .room__chat--collapsed {
     width: 0;
-    height: auto;
+    height: 0;
+    flex-basis: 0;
     min-height: 0;
+    max-height: 0;
   }
 
   .room__chat-toggle {
@@ -1001,24 +1103,13 @@ button.room__vis-toggle--locked:hover {
 
   .room__chat--collapsed .room__chat-toggle {
     top: 12px;
-    left: -44px;
+    left: auto;
+    right: calc(8px + var(--safe-right));
     transform: none;
   }
 
   .room__action-label {
     display: none;
-  }
-
-  .room__topbar {
-    height: auto;
-    min-height: 56px;
-    flex-wrap: wrap;
-    padding: 8px 10px;
-    row-gap: 6px;
-  }
-
-  .room__topbar-left {
-    flex: 1 1 auto;
   }
 
   .room__meta {
@@ -1031,24 +1122,168 @@ button.room__vis-toggle--locked:hover {
   }
 }
 
-/* Narrow phones: drop the role badge (conveyed by controls + tooltips),
-   tighten badge/button chrome so one row still fits */
+/* Landscape phones and short desktop windows: flat, compact chrome with chat
+   as a slide-over drawer so the video keeps the full available height. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .room {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  }
+
+  .room__topbar {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+  }
+
+  .room__main {
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .room__video-panel {
+    min-height: 0;
+  }
+
+  .room__mode-bar {
+    min-height: 32px;
+    padding: 4px 10px;
+    gap: 6px;
+  }
+
+  .room__mode-label,
+  .room__mode-hint,
+  .room__now-playing-label,
+  .room__action-label {
+    display: none;
+  }
+
+  .room__mode-btn {
+    padding: 4px 8px;
+    font-size: 0.7rem;
+  }
+
+  .room__url-form {
+    max-width: none;
+  }
+
+  .room__controls {
+    padding: 0 10px calc(6px + var(--safe-bottom));
+  }
+
+  .room__progress {
+    margin-bottom: 4px;
+  }
+
+  .room__ctrl-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .room__time {
+    font-size: 0.68rem;
+  }
+
+  .room__chat {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(300px, 46vw);
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    border-left: 1px solid var(--border);
+    border-top: none;
+    z-index: 12;
+  }
+
+  .room__chat--collapsed {
+    width: 0;
+    min-width: 0;
+  }
+
+  .room__chat-toggle {
+    top: 50%;
+    left: -16px;
+    transform: translateY(-50%);
+  }
+
+  .room__chat--collapsed .room__chat-toggle {
+    top: 50%;
+    left: -44px;
+    transform: translateY(-50%);
+  }
+
+  .room__chat-header {
+    padding: 8px 12px;
+  }
+
+  .room__chat-input-area {
+    padding: 8px 10px calc(8px + var(--safe-bottom));
+  }
+
+  .room--fullscreen .room__chat {
+    max-width: min(260px, 38vw);
+  }
+
+  .room--fullscreen .room__controls {
+    padding-left: calc(10px + var(--safe-left));
+    padding-right: calc(10px + var(--safe-right));
+  }
+
+  .room--fullscreen .room__bullets {
+    top: 8px;
+    height: 50%;
+  }
+}
+
+/* Medium desktop widths: keep the top bar on one line. */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .room__topbar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .room__action-label,
+  .room__vis-label {
+    display: none;
+  }
+
+  .room__name {
+    font-size: 0.85rem;
+  }
+
+  .room__code-badge {
+    letter-spacing: 0.5px;
+  }
+
+  .room__chat {
+    width: 300px;
+  }
+}
+
+/* Narrow phones: drop the role badge (conveyed by controls + tooltips) and
+   tighten the remaining badge/button chrome. */
 @media (max-width: 540px) {
   .room__role-badge {
     display: none;
   }
 
   .room__vis-toggle {
-    padding: 2px 6px;
+    padding: 4px 8px;
     gap: 3px;
   }
 
   .room__code-badge {
-    padding: 1px 6px;
+    padding: 3px 8px;
   }
 
   .room__action-btn {
-    padding: 7px 9px;
+    padding: 8px 10px;
   }
 
   .room__topbar-right {
@@ -1056,9 +1291,17 @@ button.room__vis-toggle--locked:hover {
   }
 }
 
-/* Smallest tier: icon-only visibility/lock toggles (titles keep them usable) */
+/* Smallest tier: icon-only visibility/lock toggles (titles keep them usable). */
 @media (max-width: 400px) {
   .room__vis-label {
     display: none;
+  }
+
+  .room__topbar-left {
+    gap: 8px;
+  }
+
+  .room__volume-slider {
+    width: 48px;
   }
 }

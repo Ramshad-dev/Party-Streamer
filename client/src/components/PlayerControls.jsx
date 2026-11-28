@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import {
   PlaySolidIcon,
   PauseIcon,
@@ -21,7 +22,8 @@ import { formatTime } from '../lib/formatTime.js'
  * @param {object} props
  * @param {React.RefObject} props.progressRef   container used for click-to-seek math
  * @param {number} props.pct                    played percentage (0–100)
- * @param {(e: MouseEvent) => void} props.onSeek
+ * @param {(clientX: number) => void} props.onSeek   viewport x of the seek point;
+ *        pointer-based so mouse, touch and pen all scrub the same way
  * @param {boolean} props.isPlaying
  * @param {() => void} props.onTogglePlay
  * @param {(seconds: number) => void} props.onSkip
@@ -62,14 +64,58 @@ export default function PlayerControls({
   onToggleOrientation,
   disabled = false,
 }) {
+  const draggingRef = useRef(null)
+
+  const handlePointerDown = (e) => {
+    if (disabled) return
+    // Capture keeps the scrub alive when a finger slides off the thin bar.
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    draggingRef.current = e.pointerId
+    onSeek?.(e.clientX)
+  }
+
+  const handlePointerMove = (e) => {
+    if (draggingRef.current !== e.pointerId) return
+    onSeek?.(e.clientX)
+  }
+
+  const handlePointerEnd = (e) => {
+    if (draggingRef.current !== e.pointerId) return
+    draggingRef.current = null
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+  }
+
+  // Keyboard equivalent: translate ±5s into the same clientX-based callback.
+  const handleSeekKey = (e) => {
+    if (disabled || !duration) return
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    const delta = e.key === 'ArrowLeft' ? -5 : 5
+    const target = Math.min(Math.max(currentTime + delta, 0), duration)
+    const rect = e.currentTarget.getBoundingClientRect()
+    onSeek?.(rect.left + (target / duration) * rect.width)
+  }
+
   return (
     <div className={`room__controls ${disabled ? 'room__controls--disabled' : ''}`}>
       {/* Progress Bar */}
       <div
         className="room__progress"
         ref={progressRef}
-        onClick={disabled ? undefined : onSeek}
         id="progress-bar"
+        role="slider"
+        aria-label="Seek"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(duration)}
+        aria-valuenow={Math.round(currentTime)}
+        tabIndex={disabled ? -1 : 0}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        onKeyDown={handleSeekKey}
       >
         <div className="room__progress-fill" style={{ width: `${pct}%` }} />
         <div className="room__progress-thumb" style={{ left: `${pct}%` }} />
