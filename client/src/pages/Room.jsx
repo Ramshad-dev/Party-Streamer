@@ -98,6 +98,7 @@ const EMBED_STALL_TIMEOUT_MS = 8000
  * @param {(cb: (info: { url: string | null, name: string }) => void) => void}
  *        props.onRemoteVideoReady   guest: streamed video is playable
  * @param {(cb: (err: Error) => void) => void} props.onTransferError
+ * @param {(cb: (err: Error) => void) => void} props.onPeerError
  * @param {(cb: (msg: { kind: 'command'|'beacon', action?: string,
  *          playing?: boolean, time: number, seq: number|null }) => void) => void}
  *        props.onPeerPlaybackSync   guest: host sync over DataChannels
@@ -123,7 +124,7 @@ const EMBED_STALL_TIMEOUT_MS = 8000
  * @param {(cb: (info: { locked: boolean }) => void) => void}
  *        props.onLockChanged               live lock transitions
  */
-function Room({ roomInfo, onLeave, members = [], myId, onPlaybackSync, sendChat, onChatMessage, onMemberJoined, onMemberLeft, onHostLeft, sendFile, cancelTransfers, registerVideoElement, broadcastPlayback, broadcastBeacon, transferStatus, onRemoteVideoReady, onTransferError, onPeerPlaybackSync, streamMode, sendStreamMode, onStreamModeChanged, isPublic, locked, setVisibility, setLocked, kickMember, onKicked, onVisibilityChanged, onLockChanged }) {
+function Room({ roomInfo, onLeave, members = [], myId, onPlaybackSync, sendChat, onChatMessage, onMemberJoined, onMemberLeft, onHostLeft, sendFile, cancelTransfers, registerVideoElement, broadcastPlayback, broadcastBeacon, transferStatus, onRemoteVideoReady, onTransferError, onPeerError, onPeerPlaybackSync, streamMode, sendStreamMode, onStreamModeChanged, isPublic, locked, setVisibility, setLocked, kickMember, onKicked, onVisibilityChanged, onLockChanged }) {
   const { name, code, role } = roomInfo
   const isHost = role === 'host'
   // The room's active streaming mode ('p2p' until the host changes it).
@@ -537,6 +538,11 @@ function Room({ roomInfo, onLeave, members = [], myId, onPlaybackSync, sendChat,
   useEffect(() => {
     onTransferError?.((err) => addSystemMessage(`Video transfer failed: ${err.message}`))
   }, [onTransferError])
+
+  // Both roles: surface P2P connection failures in chat.
+  useEffect(() => {
+    onPeerError?.((err) => addSystemMessage(`P2P error: ${err.message}`))
+  }, [onPeerError])
 
   // Both roles: live streaming-mode changes. URL mode tears down any P2P
   // transfer and opens the link input (host); file/full modes are driven by

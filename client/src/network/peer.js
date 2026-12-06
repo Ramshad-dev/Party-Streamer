@@ -13,7 +13,43 @@
 
 import { CHUNK_SIZE } from './roomProtocol.js'
 
-const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }]
+function buildIceServers() {
+  // Optional override: VITE_ICE_SERVERS='[{"urls":"stun:..."},{"urls":"turn:...","username":"...","credential":"..."}]'
+  const raw = import.meta.env.VITE_ICE_SERVERS
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+    } catch {
+      console.warn('[peer] VITE_ICE_SERVERS is not valid JSON; using defaults')
+    }
+  }
+
+  const servers = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:global.stun.twilio.com:3478' },
+  ]
+
+  // Convenience TURN config for cross-network (NAT) use.
+  // Example: VITE_TURN_URLS=turn:turn.example.com:3478
+  //          VITE_TURN_USERNAME=user  VITE_TURN_CREDENTIAL=pass
+  const turnUrls = import.meta.env.VITE_TURN_URLS
+  if (turnUrls) {
+    const urls = turnUrls.split(',').map((s) => s.trim()).filter(Boolean)
+    if (urls.length > 0) {
+      const turn = { urls: urls.length === 1 ? urls[0] : urls }
+      const username = import.meta.env.VITE_TURN_USERNAME
+      const credential = import.meta.env.VITE_TURN_CREDENTIAL
+      if (username) turn.username = username
+      if (credential) turn.credential = credential
+      servers.push(turn)
+    }
+  }
+
+  return servers
+}
+
+const ICE_SERVERS = buildIceServers()
 const CHANNEL_LABEL = 'party-stream'
 
 /** Connection states surfaced via onStateChange. */
@@ -163,19 +199,25 @@ export default class Peer {
   waitUntilDrained(lowWater) {
     return new Promise((resolve) => {
       const channel = this.channel
+      if (!channel) { resolve(); return }
       let settled = false
       const done = () => {
         if (settled) return
         settled = true
         this.drainWaiters = this.drainWaiters.filter((w) => w !== done)
-        channel.removeEventListener('bufferedamountlow', done)
+        try { channel.removeEventListener('bufferedamountlow', done) } catch { /* ignore */ }
         resolve()
       }
       this.drainWaiters.push(done)
       // Register BEFORE checking: the event fires when bufferedAmount drops
       // to/below the threshold, so late registration could miss it.
-      channel.bufferedAmountLowThreshold = lowWater
-      channel.addEventListener('bufferedamountlow', done)
+      try {
+        channel.bufferedAmountLowThreshold = lowWater
+        channel.addEventListener('bufferedamountlow', done)
+      } catch {
+        done()
+        return
+      }
       if (channel.readyState !== 'open' || channel.bufferedAmount <= lowWater) done()
     })
   }

@@ -102,6 +102,8 @@ export default function usePeerNetwork(socketApi) {
   const videoElRef = useRef(null)
   /** Monotonic counter tagging every host sync command/beacon. */
   const syncSeqRef = useRef(0)
+  /** Avoid spamming the same peer error repeatedly. */
+  const reportedPeerErrorRef = useRef(new Set())
 
   // Latest props for use inside stable callbacks (avoids stale closures);
   // refreshed in an effect, so callbacks read at most one render behind.
@@ -113,6 +115,7 @@ export default function usePeerNetwork(socketApi) {
   const [transferStatus, setTransferStatus] = useState(null)
   const remoteReadyCbRef = useRef(null)
   const transferErrorCbRef = useRef(null)
+  const peerErrorCbRef = useRef(null)
   /** Guest-side listener for host sync arriving over DataChannels. */
   const peerSyncCbRef = useRef(null)
 
@@ -153,9 +156,10 @@ export default function usePeerNetwork(socketApi) {
           sendersRef.current.delete(peer.peerId)
           recalcSendStatus()
         },
-        onError: () => {
+        onError: (err) => {
           sendersRef.current.delete(peer.peerId)
           recalcSendStatus()
+          peerErrorCbRef.current?.(err instanceof Error ? err : new Error(String(err)))
         },
       })
       sendersRef.current.set(peer.peerId, sender)
@@ -329,6 +333,7 @@ export default function usePeerNetwork(socketApi) {
     sendersRef.current.clear()
     receiverRef.current?.destroy()
     receiverRef.current = null
+    reportedPeerErrorRef.current.clear()
     setTransferStatus(null)
   }, [destroyPeer])
 
@@ -340,11 +345,15 @@ export default function usePeerNetwork(socketApi) {
         sendSignal: (kind, payload) => sendSignal(peerId, kind, payload),
         onMessage: (data) => handlePeerMessage(peerId, data),
         onStateChange: (state) => {
-          if (state === PEER_STATE.OPEN && isOfferer && currentFileRef.current) {
-            // Late joiner (or reconnect): push the current video immediately.
-            startSenderTo(peer, currentFileRef.current, currentDeliveryRef.current)
+          if (state === PEER_STATE.OPEN) {
+            reportedPeerErrorRef.current.delete(peerId)
+            if (isOfferer && currentFileRef.current) {
+              // Late joiner (or reconnect): push the current video immediately.
+              startSenderTo(peer, currentFileRef.current, currentDeliveryRef.current)
+            }
           }
           if (state === PEER_STATE.CLOSED || state === PEER_STATE.FAILED) {
+            const wasActive = peersRef.current.get(peerId) === peer
             sendersRef.current.get(peerId)?.abort('Connection lost')
             sendersRef.current.delete(peerId)
             recalcSendStatus()
@@ -352,8 +361,17 @@ export default function usePeerNetwork(socketApi) {
               receiverRef.current?.reset(false)
               setTransferStatus((prev) => (prev?.direction === 'receive' ? null : prev))
             }
-            if (state === PEER_STATE.FAILED && peersRef.current.get(peerId) === peer) {
+            if (wasActive && state === PEER_STATE.FAILED) {
               peersRef.current.delete(peerId)
+              const key = peerId + ':' + state
+              if (!reportedPeerErrorRef.current.has(key)) {
+                reportedPeerErrorRef.current.add(key)
+                peerErrorCbRef.current?.(
+                  new Error(
+                    'P2P connection failed. On some networks this needs a TURN server (set VITE_TURN_URLS / VITE_ICE_SERVERS).',
+                  ),
+                )
+              }
             }
           }
         },
@@ -402,6 +420,11 @@ export default function usePeerNetwork(socketApi) {
     transferErrorCbRef.current = cb
   }, [])
 
+  /** (Error) - peer connection failed (ICE/TURN/network) */
+  const onPeerError = useCallback((cb) => {
+    peerErrorCbRef.current = cb
+  }, [])
+
   /**
    * Guest: host playback sync arriving over DataChannels, pre-normalized to
    * { kind: 'command'|'beacon', action?, playing?, time, seq }.
@@ -419,6 +442,7 @@ export default function usePeerNetwork(socketApi) {
     transferStatus,
     onRemoteVideoReady,
     onTransferError,
+    onPeerError,
     onPeerPlaybackSync,
   }
 }

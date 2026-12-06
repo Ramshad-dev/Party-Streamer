@@ -85,6 +85,7 @@ function App() {
           transferStatus={peerNet.transferStatus}
           onRemoteVideoReady={peerNet.onRemoteVideoReady}
           onTransferError={peerNet.onTransferError}
+          onPeerError={peerNet.onPeerError}
           onPeerPlaybackSync={peerNet.onPeerPlaybackSync}
           streamMode={socket.streamMode}
           sendStreamMode={socket.sendStreamMode}
